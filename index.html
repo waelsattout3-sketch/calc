@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Calculator</title>
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Calculator">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- الآلة الحاسبة -->
+<section id="calc" class="screen">
+  <div class="display">
+    <div id="hist"></div>
+    <div id="out">0</div>
+  </div>
+  <div class="keys">
+    <button data-k="AC" class="fn">AC</button>
+    <button data-k="back" class="fn">⌫</button>
+    <button data-k="%" class="fn">%</button>
+    <button data-k="÷" class="op">÷</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button data-k="×" class="op">×</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button data-k="−" class="op">−</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button data-k="+" class="op">+</button>
+    <button data-k="0" class="zero">0</button>
+    <button data-k=".">.</button>
+    <button data-k="=" class="op">=</button>
+  </div>
+</section>
+
+<!-- تسجيل الدخول (أول مرة على كل جهاز بس) -->
+<section id="login" class="screen hidden" dir="rtl">
+  <form id="loginForm" class="login-box" autocomplete="off">
+    <div class="login-title">🔒</div>
+    <input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password" required>
+    <div id="loginErr" class="err"></div>
+    <button type="submit" class="btn-primary" id="loginBtn">دخول</button>
+    <button type="button" class="btn-ghost" id="loginCancel">رجوع</button>
+  </form>
+</section>
+
+<!-- الدردشة -->
+<section id="chat" class="screen hidden" dir="rtl">
+  <header class="bar">
+    <button id="lockBtn" class="icon" title="قفل">🔒</button>
+    <div class="peer"><div id="peerName"></div><div id="status"></div></div>
+    <div class="menu-wrap">
+      <button id="menuBtn" class="icon">⋮</button>
+      <div id="menu" class="menu hidden">
+        <button id="logoutBtn">خروج من هالجهاز</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="list"></main>
+
+  <footer id="composer" class="composer">
+    <textarea id="text" rows="1" placeholder="اكتب رسالة"></textarea>
+    <button id="sendBtn" class="round hidden" title="إرسال">➤</button>
+    <button id="micBtn" class="round" title="تسجيل صوت">🎤</button>
+  </footer>
+
+  <footer id="recBar" class="composer rec hidden">
+    <button id="recCancel" class="icon" title="إلغاء">🗑</button>
+    <div class="rec-info"><span class="dot"></span><span id="recTime">0:00</span></div>
+    <button id="recSend" class="round" title="إرسال">➤</button>
+  </footer>
+</section>
+
+<script src="lib/supabase.js"></script>
+<script src="config.js"></script>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
