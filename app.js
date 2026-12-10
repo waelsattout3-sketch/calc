@@ -122,6 +122,7 @@
     await loadReads();
     markRead();
     subscribe();
+    startPresence();
   }
 
   function resetList() {
@@ -159,10 +160,49 @@
     if (error) { console.error(error); lastMarked = 0; }
   }
 
+  // ---------- آخر ظهور (بيشوفه صاحب الحساب الأول بس، والسيرفر بيمنع التاني) ----------
+  let partnerSeen = null, hbTimer = null, presTimer = null;
+  const canSeeLastSeen = () => activeCode === (CFG.LAST_SEEN_VIEWER || '1+2+8');
+
+  function touchPresence() {
+    if (!me) return;
+    client().rpc('touch_presence').then(({ error }) => { if (error) console.error(error); });
+  }
+
+  async function loadPresence() {
+    if (!canSeeLastSeen()) return;
+    const { data } = await client().from('presence').select('user_id,last_seen_at');
+    (data || []).forEach((r) => { if (r.user_id !== me.id) partnerSeen = r.last_seen_at; });
+    renderPresence();
+  }
+
+  function renderPresence() {
+    const st = $('status');
+    if (!me || !canSeeLastSeen() || !partnerSeen) { st.textContent = ''; return; }
+    const t = new Date(partnerSeen), now = new Date();
+    if (now - t < 45000) { st.textContent = 'متصلة الآن'; return; }
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    let day;
+    if (dayKey(t) === dayKey(now)) day = 'اليوم';
+    else if (dayKey(t) === dayKey(y)) day = 'مبارح';
+    else day = t.toLocaleDateString('ar-SY-u-nu-latn', { day: 'numeric', month: 'long' });
+    st.textContent = 'آخر ظهور ' + day + ' ' + timeStr(t);
+  }
+
+  function startPresence() {
+    stopPresence();
+    touchPresence();
+    hbTimer = setInterval(touchPresence, 20000);
+    if (canSeeLastSeen()) { loadPresence(); presTimer = setInterval(renderPresence, 15000); }
+  }
+  function stopPresence() {
+    clearInterval(hbTimer); clearInterval(presTimer); hbTimer = presTimer = null;
+  }
+
   async function loadInitial() {
     const { data, error } = await client().from('messages').select('*').order('id', { ascending: false }).limit(PAGE);
     if (error) { $('status').textContent = 'خطأ بالاتصال'; console.error(error); return false; }
-    $('status').textContent = '';
+    renderPresence();
     hasMore = data.length === PAGE;
     data.reverse().forEach((m) => append(m));
     updateMoreMarker();
@@ -220,6 +260,9 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reads' }, (p) => {
         if (me && p.new && p.new.user_id !== me.id) setPartnerRead(p.new.last_read_id);
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'presence' }, (p) => {
+        if (me && p.new && p.new.user_id !== me.id) { partnerSeen = p.new.last_seen_at; renderPresence(); }
+      })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') catchUp();
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') $('status').textContent = 'جاري إعادة الاتصال…';
@@ -229,7 +272,8 @@
     if (channel) { client().removeChannel(channel); channel = null; }
   }
   async function catchUp() {
-    $('status').textContent = '';
+    renderPresence();
+    loadPresence();
     if (newestId == null) return;
     const { data } = await client().from('messages').select('*').gt('id', newestId).order('id', { ascending: true });
     if (data && data.length) { data.forEach(append); scrollBottom(); }
@@ -465,7 +509,7 @@
     tmp.remove(); append(data); scrollBottom();
   }
 
-  function alertStatus(msg) { $('status').textContent = msg; setTimeout(() => { if ($('status').textContent === msg) $('status').textContent = ''; }, 3000); }
+  function alertStatus(msg) { $('status').textContent = msg; setTimeout(() => { if ($('status').textContent === msg) renderPresence(); }, 3000); }
 
   $('micBtn').addEventListener('click', startRec);
   $('recCancel').addEventListener('click', () => stopRec(false));
@@ -493,6 +537,7 @@
     text.value = ''; syncComposer();
     $('pw').value = '';
     $('menu').classList.add('hidden');
+    touchPresence(); stopPresence(); partnerSeen = null;
     me = null; activeCode = null;
     cs = Calc.create(); render();
     show('calc');
