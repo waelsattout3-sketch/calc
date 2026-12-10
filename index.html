@@ -59,6 +59,7 @@
     <div class="menu-wrap">
       <button id="menuBtn" class="icon">⋮</button>
       <div id="menu" class="menu hidden">
+        <button id="logBtn" class="hidden">سجل الدخول</button>
         <button id="logoutBtn">خروج من هالجهاز</button>
       </div>
     </div>
@@ -73,6 +74,11 @@
     <button id="sendBtn" class="round hidden" title="إرسال">➤</button>
     <button id="micBtn" class="round" title="تسجيل صوت">🎤</button>
   </footer>
+
+  <div id="logPanel" class="logpanel hidden">
+    <div class="bar"><button id="logClose" class="icon">✕</button><div class="peer"><div>سجل الدخول</div></div></div>
+    <div id="logList"></div>
+  </div>
 
   <div id="viewer" class="viewer hidden"><img id="viewerImg" alt=""></div>
 
