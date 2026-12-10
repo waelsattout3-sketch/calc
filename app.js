@@ -257,6 +257,9 @@
         if (near || p.new.sender === me.id) scrollBottom();
         if (p.new.sender !== me.id) markRead();
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => {
+        if (me && p.new) onMsgUpdate(p.new);
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reads' }, (p) => {
         if (me && p.new && p.new.user_id !== me.id) setPartnerRead(p.new.last_read_id);
       })
@@ -310,6 +313,7 @@
     el.className = 'msg ' + (m.sender === me.id ? 'me' : 'them');
     el.dataset.id = m.id;
     if (m.kind === 'voice') el.appendChild(voiceEl(m));
+    else if (m.kind === 'image') { el.classList.add('img'); el.appendChild(imageEl(m)); }
     else el.appendChild(document.createTextNode(m.body || ''));
     const t = document.createElement('span'); t.className = 't'; t.textContent = timeStr(m.created_at);
     if (m.sender === me.id) {
@@ -328,14 +332,15 @@
   const blobUrls = new Map();
   let playing = null;
   const io = 'IntersectionObserver' in window ? new IntersectionObserver((ents) => {
-    ents.forEach((en) => { if (en.isIntersecting) { io.unobserve(en.target); prepareAudio(en.target); } });
+    ents.forEach((en) => { if (en.isIntersecting) { io.unobserve(en.target); (en.target.classList.contains('photo') ? prepareImage : prepareAudio)(en.target); } });
   }, { root: list, rootMargin: '300px' }) : null;
 
   function fmtDur(sec) { sec = Math.max(0, Math.round(sec || 0)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
 
   function voiceEl(m) {
     const w = document.createElement('div'); w.className = 'voice'; w.dataset.path = m.audio_path;
-    w.innerHTML = '<button class="play">▶</button><div class="track"><div class="fill"></div></div><span class="len"></span>';
+    w.innerHTML = '<button class="play">▶</button><div class="track"><div class="fill"></div></div><span class="len"></span><span class="vmic"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></span>';
+    w._m = m; paintPlayed(w);
     w.querySelector('.len').textContent = fmtDur(m.duration);
     const audio = new Audio(); audio.preload = 'auto';
     w._audio = audio;
@@ -347,7 +352,13 @@
     };
     audio.onended = () => { btn.textContent = '▶'; fill.style.width = '0'; len.textContent = fmtDur(m.duration); playing = null; };
     audio.onpause = () => { btn.textContent = '▶'; };
-    audio.onplay = () => { btn.textContent = '❚❚'; };
+    audio.onplay = () => {
+      btn.textContent = '❚❚';
+      if (me && m.sender !== me.id && !m.played_at) {
+        m.played_at = new Date().toISOString(); paintPlayed(w);
+        client().rpc('mark_played', { p_id: m.id }).then(({ error }) => { if (error) console.error(error); });
+      }
+    };
     btn.onclick = async () => {
       if (!audio.src) { btn.textContent = '…'; await prepareAudio(w); }
       if (!audio.src) { btn.textContent = '!'; return; }
@@ -360,6 +371,87 @@
     if (io) io.observe(w);
     return w;
   }
+
+  // أخضر = لسا ما انسمعت (عند المستلم)، أزرق = انسمعت، رمادي = عند المرسل قبل ما تنسمع
+  function paintPlayed(w) {
+    const m = w._m, ic = w.querySelector('.vmic');
+    if (!ic || !me) return;
+    ic.className = 'vmic ' + (m.played_at ? 'played' : (m.sender === me.id ? 'sent' : 'new'));
+  }
+
+  function onMsgUpdate(n) {
+    const el = list.querySelector('.msg[data-id="' + n.id + '"]');
+    const w = el && el.querySelector('.voice');
+    if (w && w._m) { w._m.played_at = n.played_at; paintPlayed(w); }
+  }
+
+  // ---------- الصور ----------
+  function imageEl(m) {
+    const w = document.createElement('div'); w.className = 'photo'; w.dataset.path = m.image_path;
+    const img = document.createElement('img'); img.alt = '';
+    w.appendChild(img);
+    w.onclick = () => { if (img.src) openViewer(img.src); else prepareImage(w); };
+    if (io) io.observe(w); else prepareImage(w);
+    return w;
+  }
+
+  async function prepareImage(w) {
+    const path = w.dataset.path, img = w.querySelector('img');
+    if (img.src) return;
+    let url = blobUrls.get(path);
+    if (!url) {
+      const { data, error } = await client().storage.from('photos').download(path);
+      if (error || !data) { w.classList.add('broken'); return; }
+      url = URL.createObjectURL(new Blob([data], { type: 'image/jpeg' }));
+      blobUrls.set(path, url);
+    }
+    const near = isNearBottom();
+    img.onload = () => { w.classList.add('ready'); if (near) scrollBottom(); };
+    img.src = url;
+  }
+
+  function openViewer(src) { $('viewerImg').src = src; $('viewer').classList.remove('hidden'); }
+  function closeViewer() { $('viewer').classList.add('hidden'); $('viewerImg').removeAttribute('src'); }
+  $('viewer').addEventListener('click', closeViewer);
+
+  // تصغير الصورة قبل الإرسال (أقصى ضلع 1600 بكسل، JPEG)
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => {
+        const max = 1600, sc = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => b ? resolve(b) : reject(new Error('encode')), 'image/jpeg', 0.82);
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('load')); };
+      im.src = url;
+    });
+  }
+
+  async function sendImage(file) {
+    if (!me || !file) return;
+    const tmp = pendingBubble('📷 …');
+    let blob;
+    try { blob = await shrinkImage(file); } catch (e) { tmp.classList.add('failed'); tmp.querySelector('.t').textContent = 'الصورة ما انفتحت'; return; }
+    const path = me.id + '/' + Date.now() + '.jpg';
+    const up = await client().storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+    if (up.error) { console.error(up.error); tmp.classList.add('failed'); tmp.querySelector('.t').textContent = 'ما انبعتت'; return; }
+    blobUrls.set(path, URL.createObjectURL(blob));
+    const { data, error } = await client().from('messages').insert({ kind: 'image', image_path: path }).select().single();
+    if (error) { console.error(error); tmp.classList.add('failed'); tmp.querySelector('.t').textContent = 'ما انبعتت'; return; }
+    tmp.remove(); append(data); scrollBottom();
+  }
+
+  $('photoBtn').addEventListener('click', () => $('photoInput').click());
+  $('photoInput').addEventListener('change', (e) => {
+    const files = [...(e.target.files || [])].slice(0, 10);
+    e.target.value = '';
+    files.reduce((p, f) => p.then(() => sendImage(f)), Promise.resolve());
+  });
 
   async function prepareAudio(w) {
     const path = w.dataset.path;
@@ -537,7 +629,7 @@
     text.value = ''; syncComposer();
     $('pw').value = '';
     $('menu').classList.add('hidden');
-    touchPresence(); stopPresence(); partnerSeen = null;
+    touchPresence(); stopPresence(); partnerSeen = null; closeViewer();
     me = null; activeCode = null;
     cs = Calc.create(); render();
     show('calc');
