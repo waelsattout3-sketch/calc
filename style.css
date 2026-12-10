@@ -76,6 +76,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .viewer { position: fixed; inset: 0; background: rgba(0,0,0,.95); z-index: 20; display: flex; align-items: center; justify-content: center; }
 .viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
 #photoBtn { align-self: center; }
+.logpanel { position: fixed; inset: 0; background: #0b141a; z-index: 15; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#logList { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.logrow { background: #1f2c34; border-radius: 10px; padding: 10px 12px; font-size: 15px; direction: rtl; }
 
 .composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px; background: #0b141a; }
 #text { flex: 1; resize: none; max-height: 120px; padding: 10px 14px; border-radius: 22px; border: 0;
