@@ -119,12 +119,44 @@
     resetList();
     const ok = await loadInitial();
     if (!ok) return;
+    await loadReads();
+    markRead();
     subscribe();
   }
 
   function resetList() {
     list.innerHTML = '';
     seen.clear(); oldestId = newestId = null; hasMore = false; lastDay = firstDay = null;
+    partnerRead = 0; lastMarked = 0;
+  }
+
+  // ---------- إشارات القراءة (✓✓ رمادي = وصلت، ✓✓ أزرق = انشافت) ----------
+  let partnerRead = 0, lastMarked = 0;
+
+  async function loadReads() {
+    const { data } = await client().from('reads').select('user_id,last_read_id');
+    (data || []).forEach((r) => { if (r.user_id !== me.id) setPartnerRead(r.last_read_id); });
+  }
+
+  function setPartnerRead(v) {
+    v = Number(v) || 0;
+    if (v <= partnerRead) return;
+    partnerRead = v;
+    list.querySelectorAll('.msg.me[data-id]').forEach(paintTicks);
+  }
+
+  function paintTicks(el) {
+    const tk = el.querySelector('.ticks');
+    if (tk) tk.classList.toggle('seen', Number(el.dataset.id) <= partnerRead);
+  }
+
+  // منسجّل إنه شفنا الرسائل (بس والدردشة مفتوحة وقدامنا)
+  async function markRead() {
+    if (!me || newestId == null || newestId <= lastMarked || document.hidden) return;
+    const id = newestId;
+    lastMarked = id;
+    const { error } = await client().rpc('mark_read', { p_id: id });
+    if (error) { console.error(error); lastMarked = 0; }
   }
 
   async function loadInitial() {
@@ -183,6 +215,10 @@
         const near = isNearBottom();
         append(p.new);
         if (near || p.new.sender === me.id) scrollBottom();
+        if (p.new.sender !== me.id) markRead();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reads' }, (p) => {
+        if (me && p.new && p.new.user_id !== me.id) setPartnerRead(p.new.last_read_id);
       })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') catchUp();
@@ -197,6 +233,8 @@
     if (newestId == null) return;
     const { data } = await client().from('messages').select('*').gt('id', newestId).order('id', { ascending: true });
     if (data && data.length) { data.forEach(append); scrollBottom(); }
+    await loadReads();
+    markRead();
   }
 
   function dayKey(ts) { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
@@ -230,7 +268,12 @@
     if (m.kind === 'voice') el.appendChild(voiceEl(m));
     else el.appendChild(document.createTextNode(m.body || ''));
     const t = document.createElement('span'); t.className = 't'; t.textContent = timeStr(m.created_at);
+    if (m.sender === me.id) {
+      const tk = document.createElement('span'); tk.className = 'ticks'; tk.textContent = '✓✓';
+      t.appendChild(tk);
+    }
     el.appendChild(t);
+    if (m.sender === me.id) paintTicks(el);
     return el;
   }
 
