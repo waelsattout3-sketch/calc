@@ -67,10 +67,14 @@
   <main id="list"></main>
 
   <footer id="composer" class="composer">
+    <button id="photoBtn" class="icon" title="صورة">📷</button>
+    <input id="photoInput" type="file" accept="image/*" multiple hidden>
     <textarea id="text" rows="1" placeholder="اكتب رسالة"></textarea>
     <button id="sendBtn" class="round hidden" title="إرسال">➤</button>
     <button id="micBtn" class="round" title="تسجيل صوت">🎤</button>
   </footer>
+
+  <div id="viewer" class="viewer hidden"><img id="viewerImg" alt=""></div>
 
   <footer id="recBar" class="composer rec hidden">
     <button id="recCancel" class="icon" title="إلغاء">🗑</button>
