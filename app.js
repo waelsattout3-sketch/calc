@@ -164,10 +164,46 @@
   let partnerSeen = null, hbTimer = null, presTimer = null;
   const canSeeLastSeen = () => activeCode === (CFG.LAST_SEEN_VIEWER || '1+2+8');
 
+  let sessionId = null;
   function touchPresence() {
     if (!me) return;
     client().rpc('touch_presence').then(({ error }) => { if (error) console.error(error); });
+    if (sessionId) client().rpc('touch_session', { p_id: sessionId }).then(({ error }) => { if (error) console.error(error); });
   }
+
+  // كل فتحة للدردشة بتنسجّل كسطر (وقت الفتح + آخر لحظة كانت فاتحة)
+  async function openSession() {
+    const { data, error } = await client().rpc('log_open');
+    if (error) { console.error(error); return; }
+    if (me) sessionId = data;
+  }
+
+  // ---------- سجل الدخول (بيطلع لصاحب الحساب الأول بس) ----------
+  async function openLog() {
+    $('menu').classList.add('hidden');
+    const box = $('logList');
+    box.textContent = 'جاري التحميل…';
+    $('logPanel').classList.remove('hidden');
+    const { data, error } = await client().from('session_log')
+      .select('opened_at,last_seen_at').order('opened_at', { ascending: false }).limit(500);
+    if (error) { box.textContent = 'خطأ بالتحميل'; console.error(error); return; }
+    box.textContent = '';
+    if (!data.length) { box.textContent = 'لسا ما في سجل'; return; }
+    let day = null;
+    data.forEach((r) => {
+      const a = new Date(r.opened_at), b = new Date(r.last_seen_at);
+      const d = dayKey(a);
+      if (d !== day) { box.appendChild(daySep(r.opened_at)); day = d; }
+      const mins = Math.max(0, Math.round((b - a) / 60000));
+      const row = document.createElement('div'); row.className = 'logrow';
+      const live = Date.now() - b < 45000;
+      row.textContent = timeStr(a) + '  ←  ' + (live ? 'هلأ' : timeStr(b)) + '   (' + (mins < 1 ? 'أقل من دقيقة' : mins + ' د') + ')';
+      box.appendChild(row);
+    });
+  }
+  function closeLog() { $('logPanel').classList.add('hidden'); $('logList').textContent = ''; }
+  $('logBtn').addEventListener('click', (e) => { e.stopPropagation(); openLog(); });
+  $('logClose').addEventListener('click', closeLog);
 
   async function loadPresence() {
     if (!canSeeLastSeen()) return;
@@ -192,11 +228,14 @@
   function startPresence() {
     stopPresence();
     touchPresence();
+    openSession();
+    $('logBtn').classList.toggle('hidden', !canSeeLastSeen());
     hbTimer = setInterval(touchPresence, 20000);
     if (canSeeLastSeen()) { loadPresence(); presTimer = setInterval(renderPresence, 15000); }
   }
   function stopPresence() {
     clearInterval(hbTimer); clearInterval(presTimer); hbTimer = presTimer = null;
+    sessionId = null;
   }
 
   async function loadInitial() {
@@ -629,7 +668,7 @@
     text.value = ''; syncComposer();
     $('pw').value = '';
     $('menu').classList.add('hidden');
-    touchPresence(); stopPresence(); partnerSeen = null; closeViewer();
+    touchPresence(); stopPresence(); partnerSeen = null; closeViewer(); closeLog();
     me = null; activeCode = null;
     cs = Calc.create(); render();
     show('calc');
