@@ -123,6 +123,8 @@
     markRead();
     subscribe();
     startPresence();
+    refreshNotifBtn();
+    subscribePush();
   }
 
   function resetList() {
@@ -676,8 +678,55 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) lock(); });
   window.addEventListener('pagehide', lock);
 
+  // ================= الإشعارات =================
+  let swReg = null;
+  function notifSupported() { return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window; }
+
+  function urlB64ToUint8(b64) {
+    const pad = '='.repeat((4 - b64.length % 4) % 4);
+    const s = (b64 + pad).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(s), arr = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+    return arr;
+  }
+
+  async function subscribePush() {
+    if (!me || !notifSupported() || Notification.permission !== 'granted' || !CFG.VAPID_PUBLIC) return;
+    const reg = swReg || await navigator.serviceWorker.ready;
+    if (!reg || !reg.pushManager) return;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(CFG.VAPID_PUBLIC) }); }
+      catch (e) { console.error('subscribe', e); return; }
+    }
+    const j = sub.toJSON();
+    if (!j.keys) return;
+    const { error } = await client().from('push_subs').upsert(
+      { endpoint: sub.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth },
+      { onConflict: 'endpoint', ignoreDuplicates: true });
+    if (error) console.error('push_subs', error);
+  }
+
+  async function enableNotifications() {
+    $('menu').classList.add('hidden');
+    if (!notifSupported()) { alertStatus('الإشعارات مو مدعومة بهالجهاز'); return; }
+    if (Notification.permission === 'denied') { alertStatus('الإشعارات مرفوضة من إعدادات الموبايل'); return; }
+    let p = Notification.permission;
+    if (p !== 'granted') { try { p = await Notification.requestPermission(); } catch (_) {} }
+    if (p !== 'granted') { alertStatus('ما تفعّلت الإشعارات'); refreshNotifBtn(); return; }
+    await subscribePush();
+    refreshNotifBtn();
+    alertStatus('تفعّلت الإشعارات ✓');
+  }
+
+  function refreshNotifBtn() {
+    const b = $('notifBtn');
+    if (b) b.classList.toggle('hidden', !notifSupported() || Notification.permission === 'granted');
+  }
+  $('notifBtn').addEventListener('click', enableNotifications);
+
   // ================= PWA =================
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    window.addEventListener('load', async () => { try { swReg = await navigator.serviceWorker.register('sw.js'); } catch (_) {} });
   }
 })();
