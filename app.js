@@ -726,7 +726,7 @@
 
   function refreshNotifBtn() {
     const b = $('notifBtn');
-    if (b) b.classList.toggle('hidden', !notifSupported() || Notification.permission === 'granted');
+    if (b) b.classList.toggle('hidden', !notifSupported() || Notification.permission === 'denied');
   }
   $('notifBtn').addEventListener('click', enableNotifications);
 
