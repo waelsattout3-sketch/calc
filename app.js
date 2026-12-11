@@ -244,11 +244,34 @@
     const { data, error } = await client().from('messages').select('*').order('id', { ascending: false }).limit(PAGE);
     if (error) { $('status').textContent = 'خطأ بالاتصال'; console.error(error); return false; }
     renderPresence();
+    let myRead = 0, unreadN = 0;
+    try {
+      const { data: rd } = await client().from('reads').select('last_read_id').eq('user_id', me.id).maybeSingle();
+      myRead = rd ? Number(rd.last_read_id) : 0;
+      const { count } = await client().from('messages').select('id', { count: 'exact', head: true }).gt('id', myRead).neq('sender', me.id);
+      unreadN = count || 0;
+    } catch (_) {}
     hasMore = data.length === PAGE;
     data.reverse().forEach((m) => append(m));
     updateMoreMarker();
-    scrollBottom(true);
+    showUnreadDivider(myRead, unreadN);
     return true;
+  }
+
+  function unreadLabel(n) {
+    if (n <= 1) return n + ' رسالة غير مقروءة';
+    if (n === 2) return 'رسالتين غير مقروءة';
+    if (n <= 10) return n + ' رسائل غير مقروءة';
+    return n + ' رسالة غير مقروءة';
+  }
+  function showUnreadDivider(myRead, n) {
+    list.querySelectorAll('.unread').forEach((e) => e.remove());
+    if (!n || n <= 0) { scrollBottom(true); return; }
+    const first = [...list.querySelectorAll('.msg.them[data-id]')].find((el) => Number(el.dataset.id) > myRead);
+    if (!first) { scrollBottom(true); return; }
+    const div = document.createElement('div'); div.className = 'unread'; div.textContent = unreadLabel(n);
+    list.insertBefore(div, first);
+    requestAnimationFrame(() => { div.scrollIntoView({ block: 'center' }); });
   }
 
   async function loadOlder() {
