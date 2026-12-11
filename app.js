@@ -714,6 +714,11 @@
     let p = Notification.permission;
     if (p !== 'granted') { try { p = await Notification.requestPermission(); } catch (_) {} }
     if (p !== 'granted') { alertStatus('ما تفعّلت الإشعارات'); refreshNotifBtn(); return; }
+    try {
+      const reg = swReg || await navigator.serviceWorker.ready;
+      const existing = reg && await reg.pushManager.getSubscription();
+      if (existing) await existing.unsubscribe();
+    } catch (_) {}
     await subscribePush();
     refreshNotifBtn();
     alertStatus('تفعّلت الإشعارات ✓');
