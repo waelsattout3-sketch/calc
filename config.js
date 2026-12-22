@@ -9,7 +9,7 @@ window.APP_CONFIG = {
 
   // الكودات يلي بتنكتب عالحاسبة وبعدها "=" ، وكل كود لأي حساب
   ACCOUNTS: {
-    '1+2+8': { email: 'u1@calc-app.dev', name: 'وائل' },
-    '2+6+5': { email: 'u2@calc-app.dev', name: 'خطيبتي' }
+    '1+2+8': { email: 'u1@calc-app.dev', name: 'حبيبي', online: 'متصل الآن' },
+    '2+6+5': { email: 'u2@calc-app.dev', name: 'خطيبتي', online: 'متصلة الآن' }
   }
 };
