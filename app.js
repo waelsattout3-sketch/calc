@@ -233,13 +233,22 @@
     $('status').textContent = me ? presenceText() : '';
   }
   function showPresenceBanner() {
-    const old = document.getElementById('pbanner'); if (old) old.remove();
+    const KEY = 'lsp_' + activeCode;
+    if (localStorage.getItem(KEY)) return;
     const txt = presenceText(); if (!txt) return;
-    const div = document.createElement('div'); div.id = 'pbanner'; div.className = 'pbanner';
-    div.textContent = partnerName() + ' — ' + txt;
-    $('chat').appendChild(div);
-    setTimeout(() => div.classList.add('hide'), 5000);
-    setTimeout(() => { const e = document.getElementById('pbanner'); if (e) e.remove(); }, 6000);
+    localStorage.setItem(KEY, '1');
+    const online = txt === onlineWord();
+    const line = online ? (partnerName() + ' ' + onlineWord()) : ('آخر ظهور ' + partnerName() + ' كان ' + txt.replace('آخر ظهور ', ''));
+    const ov = document.createElement('div'); ov.className = 'lspov';
+    const card = document.createElement('div'); card.className = 'lspcard';
+    const ttl = document.createElement('div'); ttl.className = 'lspttl'; ttl.textContent = 'آخر ظهور';
+    const tx = document.createElement('div'); tx.className = 'lsptxt'; tx.textContent = line;
+    const ok = document.createElement('button'); ok.className = 'lspok'; ok.textContent = 'تمام';
+    card.appendChild(ttl); card.appendChild(tx); card.appendChild(ok); ov.appendChild(card);
+    const close = () => ov.remove();
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    ok.addEventListener('click', close);
+    document.body.appendChild(ov);
   }
 
   function startPresence() {
