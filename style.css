@@ -89,3 +89,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .rec-info { flex: 1; display: flex; align-items: center; gap: 10px; font-size: 18px; direction: ltr; justify-content: center; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: #ff453a; animation: blink 1s infinite; }
 @keyframes blink { 50% { opacity: .2; } }
+
+.pbanner{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);z-index:30;background:#1f2c34;color:#8bd0ff;font-size:13px;padding:8px 16px;border-radius:20px;box-shadow:0 6px 18px rgba(0,0,0,.45);max-width:88%;text-align:center;transition:opacity .6s;pointer-events:none}
+.pbanner.hide{opacity:0}
