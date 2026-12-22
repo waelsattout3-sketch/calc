@@ -92,3 +92,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 .pbanner{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);z-index:30;background:#1f2c34;color:#8bd0ff;font-size:13px;padding:8px 16px;border-radius:20px;box-shadow:0 6px 18px rgba(0,0,0,.45);max-width:88%;text-align:center;transition:opacity .6s;pointer-events:none}
 .pbanner.hide{opacity:0}
+
+.lspov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px}
+.lspcard{background:#111b21;border:0.5px solid #2a3942;border-radius:16px;padding:22px 20px;max-width:300px;width:100%;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.lspttl{color:#8696a0;font-size:13px;margin-bottom:8px}
+.lsptxt{color:#8bd0ff;font-size:17px;margin-bottom:18px;line-height:1.5}
+.lspok{background:#2a3942;color:#e9edef;border:none;border-radius:10px;padding:9px 0;width:100%;font-size:15px;cursor:pointer}
