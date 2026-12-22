@@ -130,7 +130,7 @@
   function resetList() {
     list.innerHTML = '';
     seen.clear(); oldestId = newestId = null; hasMore = false; lastDay = firstDay = null;
-    partnerRead = 0; lastMarked = 0;
+    partnerRead = 0; lastMarked = 0; bannerShown = false;
   }
 
   // ---------- إشارات القراءة (✓✓ رمادي = وصلت، ✓✓ أزرق = انشافت) ----------
@@ -163,7 +163,7 @@
   }
 
   // ---------- آخر ظهور (بيشوفه صاحب الحساب الأول بس، والسيرفر بيمنع التاني) ----------
-  let partnerSeen = null, hbTimer = null, presTimer = null;
+  let partnerSeen = null, hbTimer = null, presTimer = null, bannerShown = false;
   const canSeeLastSeen = () => activeCode === (CFG.LAST_SEEN_VIEWER || '1+2+8');
 
   let sessionId = null;
@@ -208,23 +208,38 @@
   $('logClose').addEventListener('click', closeLog);
 
   async function loadPresence() {
-    if (!canSeeLastSeen()) return;
     const { data } = await client().from('presence').select('user_id,last_seen_at');
     (data || []).forEach((r) => { if (r.user_id !== me.id) partnerSeen = r.last_seen_at; });
     renderPresence();
+    if (!bannerShown) { showPresenceBanner(); bannerShown = true; }
   }
 
-  function renderPresence() {
-    const st = $('status');
-    if (!me || !canSeeLastSeen() || !partnerSeen) { st.textContent = ''; return; }
+  function onlineWord() {
+    const other = Object.keys(CFG.ACCOUNTS).find((c) => c !== activeCode);
+    return (other && CFG.ACCOUNTS[other].online) || 'متصل الآن';
+  }
+  function presenceText() {
+    if (!partnerSeen) return '';
     const t = new Date(partnerSeen), now = new Date();
-    if (now - t < 45000) { st.textContent = 'متصلة الآن'; return; }
+    if (now - t < 45000) return onlineWord();
     const y = new Date(now); y.setDate(now.getDate() - 1);
     let day;
     if (dayKey(t) === dayKey(now)) day = 'اليوم';
     else if (dayKey(t) === dayKey(y)) day = 'مبارح';
     else day = t.toLocaleDateString('ar-SY-u-nu-latn', { day: 'numeric', month: 'long' });
-    st.textContent = 'آخر ظهور ' + day + ' ' + timeStr(t);
+    return 'آخر ظهور ' + day + ' ' + timeStr(t);
+  }
+  function renderPresence() {
+    $('status').textContent = me ? presenceText() : '';
+  }
+  function showPresenceBanner() {
+    const old = document.getElementById('pbanner'); if (old) old.remove();
+    const txt = presenceText(); if (!txt) return;
+    const div = document.createElement('div'); div.id = 'pbanner'; div.className = 'pbanner';
+    div.textContent = partnerName() + ' — ' + txt;
+    $('chat').appendChild(div);
+    setTimeout(() => div.classList.add('hide'), 5000);
+    setTimeout(() => { const e = document.getElementById('pbanner'); if (e) e.remove(); }, 6000);
   }
 
   function startPresence() {
@@ -233,7 +248,7 @@
     openSession();
     $('logBtn').classList.toggle('hidden', !canSeeLastSeen());
     hbTimer = setInterval(touchPresence, 20000);
-    if (canSeeLastSeen()) { loadPresence(); presTimer = setInterval(renderPresence, 15000); }
+    loadPresence(); presTimer = setInterval(renderPresence, 15000);
   }
   function stopPresence() {
     clearInterval(hbTimer); clearInterval(presTimer); hbTimer = presTimer = null;
