@@ -223,6 +223,27 @@
   }
   $('nudgeBtn').addEventListener('click', (e) => { e.stopPropagation(); nudgePartner(); });
   $('logClose').addEventListener('click', closeLog);
+  async function openNotifLog() {
+    $('menu').classList.add('hidden');
+    const box = $('notifList'); box.textContent = 'جاري التحميل…';
+    $('notifPanel').classList.remove('hidden');
+    const { data, error } = await client().from('notif_log').select('body,created_at,recipient').order('id', { ascending: false }).limit(200);
+    if (error) { box.textContent = 'خطأ بالتحميل'; console.error(error); return; }
+    box.textContent = '';
+    if (!data.length) { box.textContent = 'لسا ما في إشعارات'; return; }
+    let day = null;
+    data.forEach((r) => {
+      const a = new Date(r.created_at); const dk = dayKey(a);
+      if (dk !== day) { box.appendChild(daySep(r.created_at)); day = dk; }
+      const row = document.createElement('div'); row.className = 'logrow';
+      const who = r.recipient === me.id ? 'إلك' : 'لخطيبتك';
+      row.textContent = timeStr(a) + '  ·  ' + r.body + '  (' + who + ')';
+      box.appendChild(row);
+    });
+  }
+  function closeNotif() { $('notifPanel').classList.add('hidden'); $('notifList').textContent = ''; }
+  $('notifLogBtn').addEventListener('click', (e) => { e.stopPropagation(); openNotifLog(); });
+  $('notifClose').addEventListener('click', closeNotif);
 
   async function loadPresence() {
     const { data } = await client().from('presence').select('user_id,last_seen_at');
@@ -274,6 +295,7 @@
     openSession();
     $('logBtn').classList.toggle('hidden', !canSeeLastSeen());
     $('nudgeBtn').classList.toggle('hidden', !canSeeLastSeen());
+    $('notifLogBtn').classList.remove('hidden');
     hbTimer = setInterval(touchPresence, 20000);
     loadPresence(); presTimer = setInterval(renderPresence, 15000);
   }
@@ -735,7 +757,7 @@
     text.value = ''; syncComposer();
     $('pw').value = '';
     $('menu').classList.add('hidden');
-    touchPresence(); stopPresence(); partnerSeen = null; closeViewer(); closeLog();
+    touchPresence(); stopPresence(); partnerSeen = null; closeViewer(); closeLog(); closeNotif();
     me = null; activeCode = null;
     cs = Calc.create(); render();
     show('calc');
