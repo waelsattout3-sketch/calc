@@ -205,6 +205,23 @@
   }
   function closeLog() { $('logPanel').classList.add('hidden'); $('logList').textContent = ''; }
   $('logBtn').addEventListener('click', (e) => { e.stopPropagation(); openLog(); });
+  function toast(msg) {
+    const d = document.createElement('div'); d.className = 'pbanner'; d.textContent = msg;
+    document.body.appendChild(d);
+    setTimeout(() => d.classList.add('hide'), 2200);
+    setTimeout(() => { if (d.parentNode) d.remove(); }, 2800);
+  }
+  async function nudgePartner() {
+    $('menu').classList.add('hidden');
+    const btn = $('nudgeBtn'); btn.disabled = true;
+    const { data, error } = await client().rpc('nudge_partner');
+    btn.disabled = false;
+    if (error) { toast('ما انبعت — جرّب بعدين'); console.error(error); return; }
+    if (data === 'no_subs') { toast('خطيبتك ما فعّلت الإشعارات بعد'); return; }
+    const h = String(data).split(':')[1] || '';
+    toast('انبعت ✓ (غايبة ' + h + ' ساعة');
+  }
+  $('nudgeBtn').addEventListener('click', (e) => { e.stopPropagation(); nudgePartner(); });
   $('logClose').addEventListener('click', closeLog);
 
   async function loadPresence() {
@@ -256,6 +273,7 @@
     touchPresence();
     openSession();
     $('logBtn').classList.toggle('hidden', !canSeeLastSeen());
+    $('nudgeBtn').classList.toggle('hidden', !canSeeLastSeen());
     hbTimer = setInterval(touchPresence, 20000);
     loadPresence(); presTimer = setInterval(renderPresence, 15000);
   }
